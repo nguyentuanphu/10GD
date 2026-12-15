@@ -1,5 +1,5 @@
 import {issueOfflineGrant,offlinePublicKey} from '../lib/offline.mjs';
-import {resolveAccount,scopedStore,publicContext,clearAccountCookies,linkAccountMember} from '../lib/accounts.mjs';
+import {resolveAccount,scopedStore,publicContext,clearAccountCookies,linkAccountMember,refreshTrustedSession} from '../lib/accounts.mjs';
 import { validDevice, pushKeys, devices, sendPushBatch, pushTypes, deviceBelongs, scheduledReminders } from '../lib/push.mjs';
 import {createAnnouncement,listAnnouncements,updateAnnouncement,getAnnouncement} from '../lib/announcements.mjs';
 import { getStore } from '@netlify/blobs';
@@ -27,8 +27,8 @@ return async(request,runtime=undefined)=>{
  // Owner-console hooks never throw; with waitUntil they finish after the response so sync/push latency is unchanged.
  const later=p=>{if(typeof runtime?.waitUntil==='function'){runtime.waitUntil(p);return null}return p};
  const pushEvent=(type,result)=>later(recordEvent(getStoreFn,'push_send',{family:accountContext.household.id,type,reason:!result?.accepted&&result?.expired&&result.expired===result.failed?'expired':result?.reason||'unknown',accepted:result?.accepted||0,failed:result?.failed||0,expired:result?.expired||0}));
- const url=new URL(request.url),op=url.searchParams.get('op'),accountContext=await resolveAccount(request,getStoreFn),connected=!!accountContext;
- if(op==='status'){const status={release:'20261031-family-hub',configured:true,mode:'account',...publicContext(accountContext)};if(connected){const payload=accountContext.session;status.offlineGrant=await issueOfflineGrant(getStoreFn,status,{expires:payload.expires,trusted:payload.trusted===true,session:accountContext.sessionKey});status.offlinePublicKey=await offlinePublicKey(getStoreFn)}return json(status)}
+ const url=new URL(request.url),op=url.searchParams.get('op'),now=nowFn(),accountContext=await resolveAccount(request,getStoreFn,now),connected=!!accountContext;
+ if(op==='status'){const status={release:'20261031-family-hub',configured:true,mode:'account',...publicContext(accountContext)};let headers:Record<string,string[]>={};if(connected){const payload=accountContext.session;status.offlineGrant=await issueOfflineGrant(getStoreFn,status,{expires:payload.expires,trusted:payload.trusted===true,session:accountContext.sessionKey});status.offlinePublicKey=await offlinePublicKey(getStoreFn);const cookies=await refreshTrustedSession(request,accountContext,now);if(cookies){const h=new Headers({'Cache-Control':'no-store'});cookies.forEach(c=>h.append('Set-Cookie',c));return Response.json(status,{status:200,headers:h})}}return json(status)}
  // Public verification key for signed offline access; fetched by the service worker and pinned separately from grants.
  if(op==='offline-key'&&request.method==='GET')return json({publicKey:await offlinePublicKey(getStoreFn)});
  if(op==='login')return json({error:'Đăng nhập bằng tài khoản cá nhân tại /login.'},410);

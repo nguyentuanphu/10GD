@@ -17,7 +17,7 @@
 const RC_API='/.netlify/functions/community-recipes';
 const RC_SHOP_UNITS={g:['g',1],kg:['g',1000],'lạng':['g',100],ml:['ml',1],l:['ml',1000],'quả':['quả',1],'cái':['cái',1],'bó':['bó',1],'gói':['gói',1],'miếng':['miếng',1]};
 // v1.7.5: these units are counted as written when “Cộng vào đi chợ” is ticked (never converted to grams).
-const RC_NOTE_UNITS=[['tép','clove'],['củ','bulb'],['nhánh','knob / sprig'],['lát','slice'],['khoanh','round slice'],['cây','stalk'],['nắm','handful'],['con','whole'],['đòn','roll (pork sausage)'],['muỗng canh','tablespoon'],['muỗng cà phê','teaspoon'],['chén','bowl / cup'],['hộp','box'],['lon','can'],['chai','bottle'],['vỉ','tray / card'],['khay','tray'],['túi','bag']];
+const RC_NOTE_UNITS=[['tép','clove'],['củ','bulb'],['nhánh','knob / sprig'],['lát','slice'],['khoanh','round slice'],['cây','stalk'],['nắm','handful'],['con','whole'],['đòn','roll (pork sausage)'],['muỗng canh','tablespoon'],['muỗng cà phê','teaspoon'],['chén','bowl / cup'],['hộp','box'],['lon','can'],['chai','bottle'],['lọ','jar'],['hũ','pot / tub'],['vỉ','tray / card'],['khay','tray'],['túi','bag'],['lốc','multipack'],['thùng','case'],['bao','sack'],['bình','jug'],['ống','canister'],['tuýp','tube'],['cuộn','roll'],['tờ','sheet'],['viên','tablet'],['bắp','head / cob'],['nải','hand'],['ổ','loaf']];
 const RC_UNIT_EN={g:'g',kg:'kg','lạng':'100 g',ml:'mL',l:'L','quả':'each','cái':'piece','bó':'bunch','gói':'pack','miếng':'piece / cut'};
 const rcT=(vi,en)=>typeof tr==='function'?tr(vi,en):vi;
 const rcEsc=v=>typeof esc==='function'?esc(v):String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -49,7 +49,7 @@ function rcRowMarkup(row={}){const n=++rcRowSeq;return `<li class="rc-ing-row" d
 function rcParseLine(line){const t=String(line||'').trim();if(!t)return null;if(t.includes('|')){const [name,q,u,g]=t.split('|').map(x=>x.trim());return{name:(name||'').replace(/\s*[:：]+\s*$/,''),qty:q||'',unit:u||'',orig:t,note:g==='note'}}const m=t.match(/^(.*?[^\d\s\/.,¼½¾⅓⅔:：])(?:\s*[:：]\s*|\s+)(\d+\s+\d+\/\d+|\d*[¼½¾⅓⅔]|\d+(?:[.,]\d+)?(?:\/\d+)?)\s*([^\d|\/¼½¾⅓⅔]*)$/u);if(m){return{name:m[1].trim(),qty:m[2],unit:m[3].trim(),orig:t}}return{name:t.replace(/\s*[:：]+\s*$/,''),qty:'',unit:'',orig:t}}
 function rcRowValue(li){return{name:li.querySelector('.rc-ing-name-input').value.trim(),qtyText:li.querySelector('.rc-ing-qty').value.trim(),unit:li.querySelector('.rc-ing-unit').value,shop:li.querySelector('.rc-ing-shop-input')?.checked!==false}}
 const rcQty=t=>typeof parseQty==='function'?parseQty(t):Number(String(t).replace(',','.'));
-const rcCountable=u=>!!RC_SHOP_UNITS[u]||RC_NOTE_UNITS.some(x=>x[0]===u);
+const rcCountable=u=>{const t=String(u||'').trim();if(!t)return false;if(RC_SHOP_UNITS[t]||RC_NOTE_UNITS.some(x=>x[0]===t))return true;if(typeof findUnit==='function'){const m=findUnit(t);if(m&&!(typeof isSpoonUnit==='function'&&isSpoonUnit(m.vi)))return true}return false};
 /** Row → saved line for the original parser. Shopping units are converted exactly (kg→g, l→ml, lạng→100 g); anything
  *  else is written as the family typed it, so the save keeps it verbatim as "not counted". Nothing is invented. */
 /* v1.7.5: a saved structured line is reused only while unchanged; free text (pasted “Chanh 1/2 quả”) is always written

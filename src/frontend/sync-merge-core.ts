@@ -106,6 +106,8 @@ function syncM(b,l,r,path,ctx,tl,tr,inKeyed){
  if(l===undefined||r===undefined){
   // v1.7.16: removing all of a meal's guests is a change like any other — the newer meal wins (an older edit cannot bring them back)
   if(ctx.hasBase&&b!==undefined&&!inKeyed&&path[path.length-1]==='guests'&&syncIsMealPath(path.slice(0,-1))&&tl!==tr)return tl>tr?l:r;
+  // A deleted keyed array property (e.g. legacy deleted leftovers) merges against [] with tombstones rather than resurrecting remote items.
+  if(!inKeyed&&!syncAtomicPath(path)&&syncKeyedArray(b,l,r))return syncMergeKeyed(Array.isArray(b)?b:undefined,Array.isArray(l)?l:[],Array.isArray(r)?r:[],path,ctx,tl,tr);
   const kept=l===undefined?r:l;
   // Without a base: a key present on one side only is kept (no silent loss). With a base: deleted vs edited → keep edited.
   if(ctx.hasBase&&b!==undefined&&(inKeyed||syncIsMealPath(path)))ctx.notes.push({type:'kept-edited',path:path.join('/'),name:typeof kept?.name==='string'?kept.name:undefined});
@@ -165,7 +167,7 @@ function syncStamp(prev,next,{now=Date.now(),by=''}={}){
   if(syncEq(p,n))return false;// only changed subtrees are walked
   if(syncIsObj(n)){const item=syncIsItemPath(path,inKeyed);let ch=!syncIsObj(p);
    for(const k of Object.keys(n)){if(SYNC_META.has(k)&&item)continue;if(path.length===0&&(k==='syncTombstones'||k==='updatedAt'||k==='updatedBy'))continue;if(walk(syncIsObj(p)?p[k]:undefined,n[k],[...path,k],false))ch=true}
-   if(syncIsObj(p))for(const k of Object.keys(p))if(!Object.hasOwn(n,k)&&!(item&&SYNC_META.has(k)))ch=true;
+   if(syncIsObj(p))for(const k of Object.keys(p))if(!Object.hasOwn(n,k)&&!(item&&SYNC_META.has(k))){if(Array.isArray(p[k])&&!syncAtomicPath([...path,k])&&syncKeyedArray(p[k]))for(const x of p[k])tomb[[...path,k,String(x.id)].join('/')]=now;ch=true}
    if(ch&&item&&path.length){n.updatedAt=now;if(by)n.updatedBy=by;else delete n.updatedBy;stamped++}
    return ch}
   if(Array.isArray(n)&&!syncAtomicPath(path)&&syncKeyedArray(n)&&(p===undefined||syncKeyedArray(p))){

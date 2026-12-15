@@ -8,9 +8,10 @@ let smDismissed='';
 // Stamps are applied once per burst of edits (family-features: before a push/pull, after ~1 s, and on page hide).
 try{if(typeof state!=='undefined'&&state&&syncPrev===null)syncPrev=clone(state)}catch{}
 // Marking something bought/done is pushed at once (another shopper should see it now), not after the debounce.
-const SM_URGENT=new Set(['bought','row-bought','extra-done']);
-document.addEventListener('click',event=>{const b=event.target.closest?.('[data-action]');if(!b||!SM_URGENT.has(b.dataset.action))return;setTimeout(()=>{if(cloudConnection.connected&&cloudConnection.dirty&&!cloudConnection.syncing)syncFamilyState()},0)});
-document.addEventListener('change',event=>{const b=event.target.closest?.('[data-action]');if(!b||!SM_URGENT.has(b.dataset.action))return;setTimeout(()=>{if(cloudConnection.connected&&cloudConnection.dirty&&!cloudConnection.syncing)syncFamilyState()},0)});
+const SM_URGENT=new Set(['bought','row-bought','extra-done']),SM_URGENT_FLOW=new Set(['leftover-drop','leftover-eat','leftover-serve']);
+const smPushUrgent=()=>setTimeout(()=>{if(cloudConnection.connected&&cloudConnection.dirty&&!cloudConnection.syncing)syncFamilyState()},0);
+document.addEventListener('click',event=>{const b=event.target.closest?.('[data-action]');if(b&&SM_URGENT.has(b.dataset.action)){smPushUrgent();return}const f=event.target.closest?.('[data-flow]');if(f&&SM_URGENT_FLOW.has(f.dataset.flow))smPushUrgent()});
+document.addEventListener('change',event=>{const b=event.target.closest?.('[data-action]');if(!b||!SM_URGENT.has(b.dataset.action))return;smPushUrgent()});
 function smOpenRevisions(){return (Array.isArray(state?.recipeRevisions)?state.recipeRevisions:[]).filter(r=>r&&r.open&&state.recipes.some(x=>x.id===r.recipeId))}
 function smPill(){let el=document.getElementById('sync-pill');if(!el){el=document.createElement('div');el.id='sync-pill';el.className='sync-pill';el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.hidden=true;document.body.append(el)}return el}
 function smRenderPill(kind){const el=smPill(),open=smOpenRevisions(),key=open.map(r=>r.id).join(',');clearTimeout(smRenderPill.t);

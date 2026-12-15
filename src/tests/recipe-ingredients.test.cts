@@ -66,4 +66,14 @@ assert.deepEqual(recipeLineOrder(live),['i0','i1','i2','n0','n1'],'no order stor
 assert.deepEqual(recipeLineOrder({...ordered,lineOrder:['n:5','i:gone','n:1','n:1',7,'i:pork']}),['n1','i2','i0','i1','n0'],'unknown, repeated or bad keys are skipped; every line once');
 t.recipes.push(ordered);const round2=JSON.parse(JSON.stringify(t));assert.ok(validImport(round2),'a recipe with its line order validates');assert.deepEqual(round2.recipes.at(-1).lineOrder,ordered.lineOrder);
 round2.recipes.at(-1).lineOrder='n:0';assert.equal(validImport(round2),false,'a malformed order is rejected');t.recipes.pop();
+// #45: non-spoon units like hũ / lọ on family ingredients hydrate and appear on the shopping list
+t.ingredientCatalog['family-ing-cholimex']={name:'Gia vị bún bò Cholimex',unit:'hũ',group:'dry'};
+t.ingredientCatalog['family-ing-sate']={name:'Sa tế lọ',unit:'lọ',group:'other'};
+const jarDish={id:'mq-jar',name:'Bún bò nhanh',category:'main',protein:'beef',time:15,servings:4,prep:'',ingredients:[{id:'family-ing-cholimex',qty:1},{id:'family-ing-sate',qty:2}],missingIngredients:[],steps:['Nấu'],custom:true};
+t.recipes.push(jarDish);hydrateFamilyIngredients(t);
+assert.ok(validImport(JSON.parse(JSON.stringify(t))),'family ingredients with hũ/lọ & other group validate');
+const wJar=ensureWeek(t,'2026-11-09');wJar.days['2026-11-10'].dinner.recipes=[clone(jarDish)];wJar.days['2026-11-10'].dinner.servings=4;
+const shopJar=shopping(t,wJar,'2026-11-09','2026-11-15');
+assert.equal(shopJar.find(r=>r.id==='family-ing-cholimex')?.qty,1,'1 hũ appears on shopping list');
+assert.equal(shopJar.find(r=>r.id==='family-ing-sate')?.group,'other','other group kept on shopping list');
 `,c);console.log('PASS meal copies: planned meals show and shop the edited recipe, cooked/batch/library copies kept, view writes nothing, sync round trip');

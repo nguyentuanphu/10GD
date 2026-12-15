@@ -121,4 +121,17 @@ test('recipe line order: merged whole, newer order wins, kept when the other dev
  const A=edit(b,s=>{s.recipes[0].lineOrder=['n:0','i:chicken','i:ginger']},2000,'dad'),B=edit(b,s=>{s.recipes[0].lineOrder=['i:ginger','n:0','i:chicken']},1000,'mum');
  for(const m of [mergeFamilyStates(b,A,B).state,mergeFamilyStates(b,B,A).state]){if(m.recipes[0].lineOrder.join()!=='n:0,i:chicken,i:ginger')throw Error('newer order whole '+m.recipes[0].lineOrder);if(!validImport(clone(m)))throw Error('valid')}
  const C=edit(b,s=>{s.recipes[0].favorite=true},3000,'mum');const m=mergeFamilyStates(b,A,C).state;if(m.recipes[0].lineOrder?.join()!=='n:0,i:chicken,i:ginger'||m.recipes[0].favorite!==true)throw Error('order kept beside another change '+JSON.stringify(m.recipes[0]))})()`));
+test('#51/#52: dropping last leftover creates tombstone and survives null-base merge; ingredientGroups merges cleanly',()=>run(`(()=>{const b=mk();
+ const base=edit(b,s=>{s.leftovers=[{id:'lo-1',name:'Thịt kho',portions:2,savedOn:'2026-12-08',expiry:'2026-12-11',place:'fridge'}]},500,'mum');
+ const dropped=edit(base,s=>{dropLeftover(s,'lo-1')},2000,'dad');
+ if(dropped.leftovers!==undefined)throw Error('last drop removes key as core.test expects');
+ if(!dropped.syncTombstones?.['leftovers/lo-1'])throw Error('deleting whole leftovers key must still tombstone lo-1: '+JSON.stringify(dropped.syncTombstones));
+ for(const m of [mergeFamilyStates(null,dropped,base,{now:3000}).state,mergeFamilyStates(null,base,dropped,{now:3000}).state,mergeFamilyStates(base,dropped,base,{now:3000}).state]){
+  if(m.leftovers?.length)throw Error('discarded leftover resurrected: '+JSON.stringify(m.leftovers));
+  if(!validImport(clone(m)))throw Error('validImport after leftover drop');
+ }
+ const ga=edit(b,s=>{s.ingredientGroups={chicken:'dry',rice:'other'}},1000,'dad'),gb=edit(b,s=>{s.ingredientGroups={pork:'veg'}},2000,'mum');
+ const gm=mergeFamilyStates(b,ga,gb,{now:3000}).state;
+ if(gm.ingredientGroups?.chicken!=='dry'||gm.ingredientGroups?.rice!=='other'||gm.ingredientGroups?.pork!=='veg')throw Error('ingredientGroups merge '+JSON.stringify(gm.ingredientGroups));
+ if(!validImport(clone(gm)))throw Error('validImport ingredientGroups')})()`));
 (async()=>{for(const[name,fn] of tests){try{await fn();passed++}catch(e){console.error('FAIL',name);throw e}}console.log(`PASS sync-merge: ${passed} tests (three-way merge per collection/field, deletes vs edits, recipe revisions, tombstones, reactions, stamping, push loop)`)})().catch(e=>{console.error(e);process.exit(1)});

@@ -28,8 +28,8 @@ const legacyUser=await authStore.get('users/fixtureowner');delete legacyUser.hou
 const legacy=await call('login',{username:'fixtureowner',password:f.password});assert((await resolveAccount(get('status',legacy.headers.get('set-cookie')),getStoreFn)).household);const backfilled=await authStore.get('users/fixtureowner');assert.deepEqual(Object.keys(backfilled.households).sort(),[household.id,anotherId].sort());
 await call('switch-family',{id:household.id});
 // Login/register set a non-secret presence cookie with the session lifetime; logout clears it.
-assert.match(legacy.headers.get('set-cookie'),/bep-account=1; Path=\/; Secure; SameSite=Strict/);assert(!/bep-account=1[^,]*HttpOnly/.test(legacy.headers.get('set-cookie')));
-const trustedLogin=await call('login',{username:'fixtureowner',password:f.password,trust:true});assert.match(trustedLogin.headers.get('set-cookie'),/bep-account=1; Path=\/; Max-Age=2592000; Secure; SameSite=Strict/);
+assert.match(legacy.headers.get('set-cookie'),/bep-account=1; Path=\/; Secure; SameSite=Lax/);assert(!/bep-account=1[^,]*HttpOnly/.test(legacy.headers.get('set-cookie')));
+const trustedLogin=await call('login',{username:'fixtureowner',password:f.password,trust:true});assert.match(trustedLogin.headers.get('set-cookie'),/bep-account=1; Path=\/; Max-Age=2592000; Expires=[^;]+GMT; Secure; SameSite=Lax/);
 const loggedOut=await call('logout',{},trustedLogin.headers.get('set-cookie').split(';')[0]);assert.match(loggedOut.headers.get('set-cookie'),/bep-account=; Path=\/; Max-Age=0/);
 console.log('PASS old-session repair, fresh-device restore, most-recent auto-pick, invalid-household fallback, membership index backfill and presence cookie');
 // A recipient may receive a bearer code before creating their account.

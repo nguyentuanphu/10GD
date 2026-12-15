@@ -198,6 +198,40 @@ async function main() {
   console.log('PASS optional family creation and return to retained guest workspace');
   console.log('PASS real account/functions/gate and active service worker: online reload, signed offline launch, no separate seed request');
 
+  // #49/#50: trusted sign-in cookie uses SameSite=Lax + Max-Age + Expires, survives background/503 wake and cold reload
+  {
+   const tCtx=await browser.newContext({locale:'vi-VN',viewport:{width:414,height:840}}),tPage=await tCtx.newPage();
+   await tPage.goto(origin+'/login');
+   await tPage.locator('#trust').check();
+   assert.equal(await tPage.locator('#trust').isChecked(),true,'#trust checked for 30-day session');
+   await tPage.locator('#username').fill(ownerUsername);await tPage.locator('#password').fill('synthetic-startup-passphrase-only');
+   await tPage.locator('#submit').click();
+   await tPage.waitForFunction(id=>globalThis.BEP_SESSION?.mode==='account'&&globalThis.BEP_SESSION?.household?.id===id,familyId);
+   const cookies=await tCtx.cookies(origin);
+   const sess=cookies.find(c=>c.name==='bep_account_session'),hint=cookies.find(c=>c.name==='bep-account');
+   assert.ok(sess&&hint&&sess.sameSite==='Lax'&&hint.sameSite==='Lax'&&sess.expires>Date.now()/1000+25*86400,'#49 persistent SameSite=Lax session + hint cookies');
+   let dropStatus=true;
+   await tPage.route(origin+'/.netlify/functions/family?op=status*',async route=>{
+    if(dropStatus)return route.fulfill({status:503,contentType:'application/json',body:'{"error":"offline"}'});
+    return route.continue();
+   });
+   await tPage.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pageshow'));
+   });
+   await tPage.waitForTimeout(300);
+   assert.equal(await tPage.evaluate(()=>globalThis.BEP_SESSION?.mode),'account','#50 wake + 503 must not log user out');
+   assert.notEqual(await tPage.evaluate(()=>localStorage.getItem('bep-local-locked')),'yes','#50 transient wake failure must not lock device into guest');
+   dropStatus=false;
+   await tPage.reload({waitUntil:'domcontentloaded'});
+   await tPage.waitForFunction(id=>globalThis.BEP_SESSION?.mode==='account'&&globalThis.BEP_SESSION?.household?.id===id,familyId);
+   await tCtx.close();
+   console.log('PASS #49/#50: trusted cookies persist across reload and survive hidden/wake 503 without guest lockout');
+  }
+
   async function stalledRecovery() {
    const context=await newContext(),page=await context.newPage();
    await page.goto(origin+'/login?locked=1');
