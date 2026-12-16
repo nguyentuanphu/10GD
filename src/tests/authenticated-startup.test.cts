@@ -202,8 +202,7 @@ async function main() {
   {
    const tCtx=await browser.newContext({locale:'vi-VN',viewport:{width:414,height:840}}),tPage=await tCtx.newPage();
    await tPage.goto(origin+'/login');
-   await tPage.locator('#trust').check();
-   assert.equal(await tPage.locator('#trust').isChecked(),true,'#trust checked for 30-day session');
+   assert.equal(await tPage.locator('#trust').isChecked(),true,'#trust defaults checked for 30-day PWA persistence (#49)');
    await tPage.locator('#username').fill(ownerUsername);await tPage.locator('#password').fill('synthetic-startup-passphrase-only');
    await tPage.locator('#submit').click();
    await tPage.waitForFunction(id=>globalThis.BEP_SESSION?.mode==='account'&&globalThis.BEP_SESSION?.household?.id===id,familyId);

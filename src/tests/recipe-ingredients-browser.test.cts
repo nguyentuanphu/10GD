@@ -82,8 +82,9 @@ async function openApp({viewport=sizes.mobile,ua=IPHONE,touch=true,lang='vi',the
   await shot(page,'mobile-empty-add-form-vi-light');
   // (a) Henry's path: rows by touch with units, save, open the dish from the meal
   await fillRows(page,tap);
-  // v1.7.5: every row has a “Cộng vào đi chợ” tick (ticked by default); the family unticks the pantry seasonings
-  for(const i of [3,4]){const box=page.locator('#rc-ing-list .rc-ing-row').nth(i).locator('.rc-ing-shop-input');assert.equal(await box.isChecked(),true,'ticked by default');await tap(box);assert.equal(await box.isChecked(),false)}
+  // #42: every new row starts unticked (“Thêm vào danh sách đi chợ”); the family ticks what goes to the shopping list
+  for(const i of [0,1,2,3,4]){const box=page.locator('#rc-ing-list .rc-ing-row').nth(i).locator('.rc-ing-shop-input');assert.equal(await box.isChecked(),false,'new row starts unticked (#42)')}
+  for(const i of [0,1,2]){const box=page.locator('#rc-ing-list .rc-ing-row').nth(i).locator('.rc-ing-shop-input');await tap(box);assert.equal(await box.isChecked(),true)}
   assert.equal(await page.locator('textarea[name="ingredients"]').inputValue(),'Mì Quảng | 500 | g\nTôm | 300 | g\nThịt heo | 300 | g\nTỏi | 3 | tép | note\nNước mắm | 2 | muỗng canh | note','rows written to the saved box');
   await saveForm(page,tap);
   const saved=await page.evaluate((id:string)=>{const r=state.recipes.find((x:any)=>x.id===id);return{ing:r.ingredients.map((i:any)=>INGREDIENTS[i.id][0]+' '+i.qty+' '+INGREDIENTS[i.id][1]),missing:r.missingIngredients}},id);
@@ -224,7 +225,7 @@ async function openApp({viewport=sizes.mobile,ua=IPHONE,touch=true,lang='vi',the
   const typed=[['Tỏi','3','tép',false],['Tôm','300','g',true],['Nước mắm','2','muỗng canh',true],['Thịt heo','300','g',true],['Rau thơm','','',true]] as const;
   const list=page.locator('#rc-ing-list .rc-ing-row');
   for(let i=0;i<typed.length;i++){const [name,qty,unit,shop]=typed[i];if(i>=await list.count())await tap(page.locator('[data-rci="add"]'));const row=list.nth(i);
-   await row.locator('.rc-ing-name-input').fill(name);if(qty)await row.locator('.rc-ing-qty').fill(qty);await page.waitForTimeout(220);if(unit)await pickRcUnit(page,row,unit);if(!shop)await tap(row.locator('.rc-ing-shop-input'))}
+   await row.locator('.rc-ing-name-input').fill(name);if(qty)await row.locator('.rc-ing-qty').fill(qty);await page.waitForTimeout(220);if(unit)await pickRcUnit(page,row,unit);if(shop)await tap(row.locator('.rc-ing-shop-input'))}
   await saveForm(page,tap);
   const saved=await page.evaluate((id:string)=>{const r=state.recipes.find((x:any)=>x.id===id);return{order:r.lineOrder,ing:r.ingredients.map((i:any)=>i.id),missing:r.missingIngredients}},id);
   assert.deepEqual(saved.ing,['shrimp','pork'],JSON.stringify(saved));assert.deepEqual(saved.missing,['Tỏi 3 tép','Nước mắm 2 muỗng canh','Rau thơm'],JSON.stringify(saved));
@@ -253,7 +254,7 @@ async function openApp({viewport=sizes.mobile,ua=IPHONE,touch=true,lang='vi',the
  // ================= (e) two signed-in devices of one family =================
  {const A=await openApp({account:true});
   const id=await seedEmptyDishInMeal(A.page);await A.page.evaluate((id:string)=>familyRecipeEditor(id),id);await A.page.locator('#family-recipe-form').waitFor();
-  await fillRows(A.page,A.tap);for(const i of [3,4])await A.tap(A.page.locator('#rc-ing-list .rc-ing-row').nth(i).locator('.rc-ing-shop-input'));await saveForm(A.page,A.tap);
+  await fillRows(A.page,A.tap);for(const i of [0,1,2])await A.tap(A.page.locator('#rc-ing-list .rc-ing-row').nth(i).locator('.rc-ing-shop-input'));await saveForm(A.page,A.tap);
   await A.page.waitForFunction(()=>!cloudConnection.dirty&&!cloudConnection.syncing,null,{timeout:10000});
   assert.ok(cloud.puts>0,'device A uploaded the family state');
   const up=cloud.state.recipes.find((x:any)=>x.id===id);assert.equal(up.ingredients.length,3);assert.deepEqual(up.missingIngredients,NOTES,'lines travel with the family state');

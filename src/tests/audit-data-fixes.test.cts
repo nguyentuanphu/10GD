@@ -88,7 +88,7 @@ test('C10: a pack put away with an estimate is used up with it, and shrinks in s
  undoCook(s,m2);ok(back.qty===200&&back.purchase.amount===1,'second undo restores 1 túi');ok(valid(s),'valid')})()`));
 test('C17: “Bỏ đánh dấu đã nấu” puts back a used-up lot with all its details',()=>run(`(()=>{
  const s=fam(),w=ensureWeek(s,'2026-11-09'),m=w.days['2026-11-10'].dinner;m.recipes=[dish('ga',{chicken:1000})];m.servings=4;
- const lot={id:'lot1',ingredient:'chicken',qty:500,place:'freezer',expiry:'2026-12-01',checkedAt:'2026-11-08',storedOn:'2026-11-08',boughtOn:'2026-11-08',receiptId:'rc1',forMeal:{date:'2026-11-10',type:'dinner'},qtyEstimated:true};
+ const lot={id:'lot1',ingredient:'chicken',qty:500,place:'freezer',expiry:addDays(sydneyDate(),30),checkedAt:'2026-11-08',storedOn:'2026-11-08',boughtOn:'2026-11-08',receiptId:'rc1',forMeal:{date:'2026-11-10',type:'dinner'},qtyEstimated:true};
  s.pantry=[clone(lot)];consumeMeal(s,m);ok(!s.pantry.length,'used up');ok(valid(s),'valid while cooked');undoCook(s,m);
  const back=s.pantry.find(p=>p.id==='lot1');for(const k of Object.keys(lot))if(JSON.stringify(lot[k])!==JSON.stringify(back[k]))throw Error('lost '+k);ok(valid(s),'valid')})()`));
 
