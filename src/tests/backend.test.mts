@@ -6,7 +6,7 @@ const handler=createFamilyHandler({getStoreFn});
 const req=(op,method='GET',body,cookie)=>new Request('https://test.example/.netlify/functions/family?op='+op,{method,headers:{Origin:'https://test.example',...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
 assert.equal((await handler(req('state'))).status,401);
 assert.equal((await handler(req('login','POST',{password:'retired'}))).status,410);
-assert.match(cookieHeader,/HttpOnly/);assert.match(cookieHeader,/Secure/);assert.match(cookieHeader,/SameSite=Strict/);
+assert.match(cookieHeader,/HttpOnly/);assert.match(cookieHeader,/Secure/);assert.match(cookieHeader,/SameSite=Lax/);assert.match(cookieHeader,/Max-Age=2592000/);assert.match(cookieHeader,/Expires=/);
 assert.equal((await (await handler(req('state','GET',null,cookie))).json()).state,null);
 const state={version:1,members:[{id:'m'}],recipes:[],weeks:{},pantry:[],preferences:{},receipts:[]};
 let response=await handler(req('state','PUT',{state,etag:null},cookie));assert.equal(response.status,200);const firstETag=(await response.json()).etag;

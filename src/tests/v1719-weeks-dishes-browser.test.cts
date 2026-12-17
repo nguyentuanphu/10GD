@@ -207,7 +207,33 @@ const RUNS=[
    await E(`(()=>{const m=dayAt(state,sydneyDate()).dinner;showRecipe(m.recipes[0].id,m.recipes[0],m)})()`);await page.locator('#modal-root .ing-note-line').first().waitFor();
    const notes=await E(`[...document.querySelectorAll('#modal-root .ing-note-line')].map(li=>li.textContent.replace(/\\s+/g,' ').trim())`);
    ok(notes.some((x:string)=>/Nước mắm 2 muỗng canh/.test(x)&&new RegExp(L('còn trong tủ','in the pantry')).test(x))&&notes.some((x:string)=>/Đường 1 muỗng cà phê/.test(x)&&new RegExp(L('hết trong tủ','none in the pantry')).test(x)),'owner: the dish sheet shows the pantry status of each spoon line '+JSON.stringify(notes));
-   await shot('owner-spoon-dish-sheet');await E(`(()=>{closeModal();delete INGREDIENTS['family-ing-qaspoon'];delete state.ingredientCatalog['family-ing-qaspoon'];dayAt(state,sydneyDate()).dinner.recipes=[];save()})()`);
+   await shot('owner-spoon-dish-sheet');
+   // ── #53: Bơ lạt buying unit (hộp, not con), dish source, weekly skip, permanent mute, restore ─────────────────────────────────
+   await E(`(()=>{closeModal();const m=dayAt(state,sydneyDate()).dinner,live=state.recipes.find(x=>x.id===m.recipes[0].id);live.missingIngredients.push('Bơ lạt 1 muỗng canh');m.recipes[0].missingIngredients.push('Bơ lạt 1 muỗng canh');save()})()`);
+   await go('shopping');
+   const butterRow=await E(`(()=>{const li=[...document.querySelectorAll('#main .shop-seasoning li')].find(x=>x.dataset.spoonKey==='butter');return li?{text:li.textContent.replace(/\\s+/g,' ').trim(),src:li.querySelector('.seasoning-source')?.textContent||'',skipBox:li.querySelector('.seasoning-dismiss')?.getBoundingClientRect(),muteBox:li.querySelector('.seasoning-mute-btn')?.getBoundingClientRect()}:null})()`);
+   ok(butterRow&&new RegExp(L('nhớ mua 1 hộp','remember to buy 1 box')).test(butterRow.text)&&!/1 (con|whole item)/.test(butterRow.text),'#53: Bơ lạt suggests 1 hộp/box, never 1 con '+JSON.stringify(butterRow));
+   ok(butterRow&&/Cá kho muỗng QA/.test(butterRow.src),'#53: spoon reminder shows which dish/meal uses it '+JSON.stringify(butterRow));
+   ok(butterRow?.skipBox?.height>=44&&butterRow?.skipBox?.width>=44&&butterRow?.muteBox?.height>=44,'#53: skip & mute controls meet 44px touch target');
+   await noOverflow('spoon card with source & actions');
+   await page.locator('#main .shop-seasoning li[data-spoon-key="butter"] .seasoning-item-btn').click();
+   await page.locator('#modal-root .spoon-source-list').waitFor();
+   ok(await E(`/Cá kho muỗng QA/.test(document.querySelector('#modal-root')?.textContent||'')`),'#53: tapping spoon item opens detail modal with source dish');
+   await page.locator('#modal-root [data-action="spoon-skip"]').click();await page.waitForTimeout(150);
+   ok(!await E(`!!document.querySelector('#main .shop-seasoning li[data-spoon-key="butter"]')`)&&await E(`!!currentWeek().spoonSkip?.butter`),'#53: skip hides Bơ lạt for this week');
+   // M3: union count matches skipped-this-week + muted-elsewhere with neutral wording
+   await E(`(()=>{setSpoonMuted(state,'pepper',true);save();render()})()`);
+   const hidBtn=await E(`document.querySelector('#main .seasoning-hidden-btn')?.textContent?.trim()||''`);
+   ok(new RegExp(L('^Đã ẩn 2 gia vị','^2 hidden')).test(hidBtn),'M3: hidden bar shows union of skipped (1) + muted elsewhere (1) with neutral wording: '+hidBtn);
+   await E(`(()=>{setSpoonMuted(state,'pepper',false);save();render()})()`);
+   await page.locator('#main [data-action="spoon-hidden"]').click();await page.locator('#modal-root [data-action="spoon-restore"][data-id="butter"]').waitFor();
+   await page.locator('#modal-root [data-action="spoon-restore"][data-id="butter"]').click();await page.waitForTimeout(150);
+   ok(await E(`!!document.querySelector('#main .shop-seasoning li[data-spoon-key="butter"]')`),'#53: restore brings skipped Bơ lạt back');
+   await page.locator('#main .shop-seasoning li[data-spoon-key="butter"] [data-action="spoon-mute"]').click();await page.waitForTimeout(150);
+   ok(!await E(`!!document.querySelector('#main .shop-seasoning li[data-spoon-key="butter"]')`)&&await E(`(state.preferences?.mutedSpoonIngredients||[]).includes('butter')`),'#53: mute hides Bơ lạt across weeks');
+   // M5: validImport + sync-merge round-trip after skip & mute (including non-Monday week start=6 / start=0 via planWeek)
+   ok(await E(`(()=>{setSpoonSkipped(currentWeek(),'salt',true);const base=JSON.parse(JSON.stringify(state)),a=JSON.parse(JSON.stringify(state)),b=JSON.parse(JSON.stringify(state));setSpoonSkipped(planWeek(a,weekStart),'fishSauce',true);setSpoonMuted(b,'soy',true);const m=mergeFamilyStates(base,a,b).state;return validImport(a)&&validImport(m)&&!!planWeek(m,weekStart).spoonSkip?.fishSauce&&!!planWeek(m,weekStart).spoonSkip?.salt&&(m.preferences?.mutedSpoonIngredients||[]).includes('butter')&&(m.preferences?.mutedSpoonIngredients||[]).includes('soy')})()`),'M5: validImport + mergeFamilyStates preserve spoonSkip and mutedSpoonIngredients on start='+start);
+   await E(`(()=>{closeModal();const live=state.recipes.find(x=>x.name==='Cá kho muỗng QA');if(live)live.missingIngredients=live.missingIngredients.filter(l=>!/Bơ lạt/.test(l));setSpoonMuted(state,'butter',false);setSpoonSkipped(currentWeek(),'butter',false);setSpoonSkipped(currentWeek(),'salt',false);delete INGREDIENTS['family-ing-qaspoon'];delete state.ingredientCatalog['family-ing-qaspoon'];dayAt(state,sydneyDate()).dinner.recipes=[];save()})()`);
 
    // ── owner decision 12 Nov 2026: receipt lots get the suggested use-by, editable ───────────────────────────────────────────────
    const rl=await E(`(()=>{const rec={date:sydneyDate()},pl=ReceiptList.placeFor(state,'egg',{items:[]});return{sug:ReceiptList.receiptUseBy('egg',pl,rec,null),own:ReceiptList.receiptUseBy('egg',pl,rec,{mode:'pantry',useBy:'2026-12-24'}),none:ReceiptList.receiptUseBy('egg',pl,rec,{mode:'pantry',useBy:''}),exp:suggestUseBy('egg',pl,sydneyDate())}})()`);

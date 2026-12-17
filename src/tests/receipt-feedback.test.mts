@@ -157,7 +157,7 @@ let n=0;const report=(x:any={})=>({...RS.buildReport({text:SENSITIVE,read:{store
  assert.equal((await call('studio-receipts',{cookie:henry,q:''} as any)).d.counts['test-added'],1);
  const filtered=await fb(req('feedback','op=studio-receipts&status=test-added',{cookie:henry}));assert.equal((await filtered.json()).total,1);
  const del=await call('studio-receipt-delete',{method:'POST',...H,body:{id:first.d.id}});assert.equal(del.status,200);assert.equal((await fb(req('feedback','op=studio-receipt&id='+first.d.id,{cookie:henry}))).status,404);
- const audit=(await listLog(getStoreFn,'audit',{limit:400})).items.map((x:any)=>x.action);for(const a of ['receipt_report_view','receipt_report_status','receipt_report_delete'])assert.ok(audit.includes(a),'audited '+a);
+ const audit=(await listLog(getStoreFn,'audit',{limit:400,now:clock})).items.map((x:any)=>x.action);for(const a of ['receipt_report_view','receipt_report_status','receipt_report_delete'])assert.ok(audit.includes(a),'audited '+a);
  ok('A: Studio list / detail / status / delete — owner only, CSRF, audited, no reporter key shown');
  // retention: 180 days, with the daily feedback cleanup
  clock+=181*86400000;const keep=await call('receipt-report',{method:'POST',device:'synthetic-device-new-AAAAAAAAAAAAAAA',body:report()});assert.equal(keep.status,201);

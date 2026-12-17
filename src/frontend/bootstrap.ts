@@ -179,14 +179,13 @@ interface Window {
   // Confirms the session after the app is visible; content stays on screen meanwhile.
   let checking = false;
   const check = async (pending?: Promise<Response>, initial = false): Promise<void> => {
-    if (checking || failed) return;
+    if (checking || failed || (!initial && document.hidden)) return;
     checking = true;
-    // A session that ended before a cached identity was confirmed reopens normally
-    // (without locking device-only mode); later expiry keeps the earlier behaviour.
-    const leave = (): void => { clearOfflineAccess(); location.replace(initial ? '/' : '/?mode=guest'); };
+    // Reopen without ?mode=guest so an expired session never sets bep-local-locked='yes'.
+    const leave = (): void => { clearOfflineAccess(); location.replace('/'); };
     try {
       const response = await (pending ?? statusRequest());
-      if ([401,403].includes(response.status)) { leave(); return; }
+      if ([401,403].includes(response.status)) { if (!document.hidden || initial) leave(); return; }
       const status: SessionStatus | null = response.ok ? await response.json() : null;
       if (status?.connected && status.mode === 'account' && !sameIdentity(status)) {
         // Store the new identity first and confirm before using a cache after reload.
@@ -199,13 +198,11 @@ interface Window {
         else try { localStorage.removeItem('bep-offline-access-v1'); } catch { /* best effort */ }
         location.reload(); return;
       }
-      if (response.ok && !status?.connected) { leave(); return; }
+      if (response.ok && !status?.connected) { if (!document.hidden || initial) leave(); return; }
       if (status) { await rememberOfflineAccess(status); window.BepConnectivity?.reportSuccess(); if (!window.BepConnectivity) window.BEP_OFFLINE = false; }
-      else if (!await readOfflineAccess()) leave();
       else reportNet('server');
     } catch (error) {
-      if (!await readOfflineAccess()) leave();
-      else reportNet(failureKind(error));
+      if (!document.hidden) reportNet(failureKind(error));
     } finally {
       checking = false;
       document.documentElement.style.visibility = 'visible';
@@ -280,7 +277,7 @@ interface Window {
       window.addEventListener('pageshow', () => { void check(); });
       document.addEventListener('visibilitychange', () => { if (!document.hidden) void check(); });
       window.addEventListener('online', () => { void check(); });
-      setInterval(() => { void check(); }, 60000);
+      setInterval(() => { if (!document.hidden) void check(); }, 60000);
     }
   } catch (error) {
     showFailure(error instanceof Error ? error.message : bt('Chưa tải được ứng dụng.','Unable to load the app.'));

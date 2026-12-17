@@ -56,4 +56,20 @@ const concurrentInvite=await call('invite',{method:'POST',cookie:bob.cookie,body
 const accepted=await Promise.all([call('join',{method:'POST',cookie:cara.cookie,body:{code:concurrentCode}}),call('join',{method:'POST',cookie:cara.cookie,body:{code:concurrentCode}})]);assert.deepEqual(accepted.map(r=>r.status).sort(),[200,403]);
 const {sendPushBatch,pushKeys}=await import('../netlify/lib/push.mjs');const restricted=scopedStore(root,b.id,{bob:{memberId:'member-b'}});await pushKeys(restricted,{create:true});await restricted.setJSON('push/subscriptions/revoked-device',{deviceId:'revoked-device',accountUsername:'cara',memberId:'member-c',subscription:{endpoint:'https://fcm.googleapis.com/x'},types:{urgent:true},quietStart:'00:00',quietEnd:'00:00'});let sends=0;const filtered=await sendPushBatch(restricted,{type:'urgent',title:'Test',body:'test'},{send:async()=>{sends++}});assert.equal(sends,0,'removed/unlinked account must not receive private push');assert.equal(filtered.accepted,0);
 
+// #49/#50: trusted login issues SameSite=Lax + Max-Age=2592000 + Expires=; op=status slides trusted session after >1 day
+let clock=Date.UTC(2026,11,1,0,0,0);
+const accTimed=createAccountsHandler({getStoreFn,nowFn:()=>clock}),tOrigin='https://test.example';
+const callTimed=(op:string,{method='GET',cookie='',body}:any={})=>accTimed(new Request(`${tOrigin}/.netlify/functions/accounts?op=${op}`,{method,headers:{Origin:tOrigin,'x-nf-client-connection-ip':'10.9.9.9',...(cookie?{Cookie:cookie}:{}),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}));
+assert.equal((await callTimed('register',{method:'POST',body:{username:'timeduser',name:'Timed User',password,trust:true}})).status,201);
+const tLogin=await callTimed('login',{method:'POST',body:{username:'timeduser',password,trust:true}});assert.equal(tLogin.status,200);
+const tSet=tLogin.headers.get('set-cookie')||'';
+assert.match(tSet,/bep_account_session=[^;]+; Path=\/; Max-Age=2592000; Expires=[^;]+GMT; HttpOnly; Secure; SameSite=Lax/);
+assert.match(tSet,/bep-account=1; Path=\/; Max-Age=2592000; Expires=[^;]+GMT; Secure; SameSite=Lax/);
+const tCookie=tSet.split(';')[0];
+const sameDay=await callTimed('status',{cookie:tCookie});assert.equal(sameDay.status,200);assert.equal(sameDay.headers.get('set-cookie'),null,'no cookie re-issue within first day');
+clock+=3*86400000;
+const slid=await callTimed('status',{cookie:tCookie});assert.equal(slid.status,200);
+const slidSet=slid.headers.get('set-cookie')||'';
+assert.match(slidSet,/bep_account_session=[^;]+; Path=\/; Max-Age=2592000; Expires=[^;]+GMT; HttpOnly; Secure; SameSite=Lax/,'op=status slides trusted session & cookies after >1 day');
+
 console.log('PASS accounts: scrypt, account/session/recovery lifecycle, CSRF, household isolation (state/photos/push keys), targeted one-use invitations, roles/revocation, account Edge gate and authenticated cached weather');

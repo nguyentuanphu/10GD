@@ -149,6 +149,46 @@ const GA='family-ing-ga-trong',EMOJI=/\p{Extended_Pictographic}/u;
    assert.match(await page.locator('#main .shop-row:has([data-id="qa-extra-ga"]) .qty').innerText(),/1\s*con|1\s*whole/);
    // the × delete is unchanged
    assert.equal(await page.locator('#main [data-action="delete-extra"][data-id="qa-extra-ga"]').count(),1,'× delete still there');
+   // #46 / #52: typing “gia vị bún bò Cholimex” in + Mua thêm must not stick to “Gia vị bún riêu”, and seasonings classify as dry
+   await E(`(()=>{state.ingredientCatalog['family-ing-qa-bun-rieu']={name:'Gia vị bún riêu',unit:'hũ',group:'dry'};hydrateFamilyIngredients(state)})()`);
+   await addBtn.click();await page.waitForSelector('#extra-form .ing-search');
+   await page.locator('#extra-form .ing-search').fill('gia vị bún');await page.waitForTimeout(40);
+   await page.locator('#extra-form .ing-search').fill('gia vị bún bò Cholimex');await page.waitForTimeout(80);
+   await page.locator('#extra-unit-btn').click();await page.waitForSelector('#unit-sheet-layer .unit-chip');
+   if(!(await page.locator('#unit-sheet-layer .unit-chip[data-unit-choice="hũ"]').count()))await page.locator('#unit-sheet-layer [data-unit-action="show-all"]').click();
+   await page.locator('#unit-sheet-layer .unit-chip[data-unit-choice="hũ"]').first().click();await page.locator('#unit-sheet-layer [data-unit-sheet-act="save"]').click();await page.waitForTimeout(80);
+   await page.fill('#extra-amount','1');
+   assert.equal(await page.locator('#extra-aisle').inputValue(),'dry',`${label}: #52 seasoning defaults to dry aisle`);
+   await page.locator('#modal-root [data-action="submit-form"][data-id="extra-form"]').click();await page.waitForTimeout(150);
+   assert.equal(await E(`currentWeek().extras.some(e=>e.name==='gia vị bún bò Cholimex'&&e.qty==='1 hũ'&&extraAisle(e)==='dry')`),true,`${label}: #46 exact extra name saved in 1 hũ & resolves to dry aisle`);
+   assert.equal(await E(`currentWeek().extras.some(e=>e.name==='Gia vị bún riêu')`),false,`${label}: #46 stale prefix match not saved`);
+   for(const [sample,want] of [['Gia vị bún bò Cholimex','dry'],['Hạt nêm gà','dry'],['Mắm tôm','dry'],['Mì tôm','dry'],['Bơ mặn','dry'],['Trái bơ','veg']])assert.equal(await E(`guessExtraAisle(${JSON.stringify(sample)}).key`),want,`${label}: #52/M1 ${sample} → ${want}`);
+   // #45: adding a recipe ingredient in “hũ” with Cộng vào đi chợ ticked puts “1 hũ” on the shopping list
+   await E('familyRecipeEditor()');await page.waitForSelector('#family-recipe-form .rc-ing-row');
+   await page.locator('#family-recipe-form input[name="name"]').fill('Bún bò Cholimex QA');
+   await page.locator('#family-recipe-form select[name="category"]').selectOption('main');
+   await page.locator('#family-recipe-form textarea[name="steps"]').fill('Nấu 15 phút.');
+   const row0=page.locator('#family-recipe-form .rc-ing-row').first();
+   assert.equal(await row0.locator('.rc-ing-shop-input').isChecked(),false,`${label}: #42 new row starts unticked`);
+   if(vi)assert.match(await row0.locator('.rc-ing-shop').innerText(),/Thêm vào danh sách đi chợ/,`${label}: #42 label renamed`);
+   await row0.locator('.rc-ing-name-input').fill('Gia vị bún bò Cholimex');await row0.locator('.rc-ing-qty').fill('1');
+   await row0.locator('.rc-ing-unit').click();await page.waitForSelector('#unit-sheet-layer .unit-chip');
+   if(!(await page.locator('#unit-sheet-layer .unit-chip[data-unit-choice="hũ"]').count()))await page.locator('#unit-sheet-layer [data-unit-action="show-all"]').click();
+   await page.locator('#unit-sheet-layer .unit-chip[data-unit-choice="hũ"]').first().click();await page.locator('#unit-sheet-layer [data-unit-sheet-act="save"]').click();await page.waitForTimeout(80);
+   await row0.locator('.rc-ing-shop-input').check();
+   assert.equal(await row0.locator('.rc-ing-note').isHidden(),true,`${label}: #45 hũ is countable (no kept-as-text note)`);
+   await page.locator('[data-action="submit-form"][data-id="family-recipe-form"]').click();await page.waitForFunction(()=>!document.querySelector('#family-recipe-form'),null,{timeout:5000});
+   await E(`(()=>{const r=state.recipes.find(x=>x.name==='Bún bò Cholimex QA');const wk=currentWeek();const d=Object.keys(wk.days)[0];wk.days[d].dinner.recipes=[clone(r)];wk.days[d].dinner.servings=4;save();render()})()`);
+   await page.waitForTimeout(120);
+   const jarShop:any=await E(`(() => {const [s,e]=shopDates();const r=shopping(state,currentWeek(),s,e).find(x=>state.ingredientCatalog?.[x.id]?.name==='Gia vị bún bò Cholimex');return r?{id:r.id,qty:r.qty,unit:state.ingredientCatalog[r.id]?.unit}:null})()`);
+   assert.equal(jarShop?.qty,1,`${label}: #45 qty is 1`);assert.equal(jarShop?.unit,'hũ',`${label}: #45 unit is hũ`);
+   // #52: tapping an ingredient lets the user move its aisle in the shopping list immediately
+   const detBtn=page.locator(`#main [data-action="ingredient-detail"][data-id="${jarShop.id}"]`).first();
+   await detBtn.click();await page.waitForSelector('#ing-aisle-select');
+   await page.locator('#ing-aisle-select').selectOption('other');await page.waitForTimeout(100);await E('closeModal()');await page.waitForTimeout(100);
+   assert.equal(await E(`shopIngGroup(state,${JSON.stringify(jarShop.id)})`),'other',`${label}: #52 ingredient aisle saved`);
+   assert.equal(await E(`guessExtraAisle('Gia vị bún bò Cholimex',${JSON.stringify(jarShop.id)}).key`),'other',`${label}: M2 guessExtraAisle respects ingredientGroups override`);
+   assert.equal(await page.locator(`#main .shopping-group[data-group="other"] [data-action="ingredient-detail"][data-id="${jarShop.id}"]`).count(),1,`${label}: #52 ingredient rendered in chosen aisle`);
    await wordsOnly('#main .extra-edit-name','extra name');
    assert.equal(await E('validImport(JSON.parse(JSON.stringify(state)))'),true,'state stays valid');
    assert.deepEqual(errors,[],`${label}: no page errors`);await context.close();

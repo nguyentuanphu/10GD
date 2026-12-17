@@ -82,15 +82,15 @@ const sizes:any={mobile:{width:375,height:812},tablet:{width:820,height:1100},de
   const opt=page.locator('#rc-ing-list .rc-sug-opt[data-name="Thịt gà"]');await opt.waitFor();assert.equal(await r0.locator('.rc-ing-name-input').getAttribute('aria-expanded'),'true');
   await tap(opt);assert.equal(await r0.locator('.rc-ing-name-input').inputValue(),'Thịt gà');assert.equal(await r0.locator('.rc-ing-unit').getAttribute('value'),'g','unit from the catalogue');
   assert.ok(await r0.locator('.rc-ing-qty').evaluate((e:any)=>document.activeElement===e),'focus moves to the amount');
-  await page.keyboard.type('0,5');await pickRcUnit(page,r0,'kg');
+  await page.keyboard.type('0,5');await pickRcUnit(page,r0,'kg');await tap(r0.locator('.rc-ing-shop-input'));
   // a unit the shopping list cannot count (the v1.7.0 save error) and a kitchen measure
-  // v1.7.5 (owner feedback #10): kitchen units are counted as written while “Cộng vào đi chợ” is ticked; unticked = note only
-  await fillRow(page,tap,1,'Tỏi','3','tép');{const row=page.locator('#rc-ing-list .rc-ing-row').nth(1),box=row.locator('.rc-ing-shop-input');assert.equal(await box.isChecked(),true);assert.equal(await row.locator('.rc-ing-note').isHidden(),true,'ticked tép is counted');assert.match(await page.locator('textarea[name="ingredients"]').inputValue(),/^Tỏi \| 3 \| tép$/m);
+  // #42 + v1.7.5: new rows start unticked; when “Thêm vào danh sách đi chợ” is ticked, kitchen units are counted as written; unticked = note only
+  await fillRow(page,tap,1,'Tỏi','3','tép');{const row=page.locator('#rc-ing-list .rc-ing-row').nth(1),box=row.locator('.rc-ing-shop-input');assert.equal(await box.isChecked(),false);await tap(box);assert.equal(await box.isChecked(),true);assert.equal(await row.locator('.rc-ing-note').isHidden(),true,'ticked tép is counted');assert.match(await page.locator('textarea[name="ingredients"]').inputValue(),/^Tỏi \| 3 \| tép$/m);
    await tap(box);assert.match(await row.locator('.rc-ing-note').innerText(),/không cộng|not added/);assert.match(await page.locator('textarea[name="ingredients"]').inputValue(),/^Tỏi \| 3 \| tép \| note$/m);await tap(box);assert.equal(await box.isChecked(),true)}
-  await fillRow(page,tap,2,'Nước mắm','2','muỗng canh');
+  await fillRow(page,tap,2,'Nước mắm','2','muỗng canh');await tap(page.locator('#rc-ing-list .rc-ing-row').nth(2).locator('.rc-ing-shop-input'));
   // add + choose by keyboard, add + remove, reorder
   await tap(page.locator('[data-rci="add"]'));await page.keyboard.type('hành l');await page.locator('#rc-ing-list .rc-ing-row').nth(3).locator('.rc-sug-opt').first().waitFor();await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
-  assert.equal(await page.locator('#rc-ing-list .rc-ing-row').nth(3).locator('.rc-ing-name-input').inputValue(),'Hành lá','keyboard choice');await page.keyboard.type('50');
+  assert.equal(await page.locator('#rc-ing-list .rc-ing-row').nth(3).locator('.rc-ing-name-input').inputValue(),'Hành lá','keyboard choice');await page.keyboard.type('50');await tap(page.locator('#rc-ing-list .rc-ing-row').nth(3).locator('.rc-ing-shop-input'));
   await tap(page.locator('[data-rci="add"]'));await page.keyboard.type('Dòng thừa');assert.equal(await page.locator('#rc-ing-list .rc-ing-row').count(),5);
   await tap(page.locator('#rc-ing-list .rc-ing-row').nth(4).locator('[data-rci="remove"]'));assert.equal(await page.locator('#rc-ing-list .rc-ing-row').count(),4,'row removed');
   await tap(page.locator('#rc-ing-list .rc-ing-row').nth(2).locator('[data-rci="up"]'));assert.deepEqual(await rowNames(page),['Thịt gà','Nước mắm','Tỏi','Hành lá'],'row moved up');

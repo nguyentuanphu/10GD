@@ -165,5 +165,11 @@ function shoppingMealIngredientsSafe(s,m){return m.cooked?{}:mealIngredients(m,s
  check(suggestUseBy('beef','fridge','2026-11-08')==='2026-11-10'&&suggestUseBy('beef','freezer','2026-11-08')==='2027-02-06','meat: 2 days in the fridge, 90 in the freezer');
  check(suggestUseBy('egg','fridge','2026-11-08')==='2026-11-29'&&suggestUseBy('rice','dry','2026-11-08')==='','eggs 21 days; dry goods no date');
  const s5={pantry:[{id:'a',ingredient:'beef',qty:500,place:'dry',expiry:''},{id:'b',ingredient:'rice',qty:500,place:'dry',expiry:''},{id:'c',ingredient:'chicken',qty:0,place:'dry',expiry:''}]};
- check(JSON.stringify(misplacedLots(s5).map(p=>p.id))==='["a"]','only perishable stock on the shelf is flagged (nothing moved)');`,ctx2)}
+ check(JSON.stringify(misplacedLots(s5).map(p=>p.id))==='["a"]','only perishable stock on the shelf is flagged (nothing moved)');
+ const sg=defaults();ensureWeek(sg,'2026-11-02').days['2026-11-03'].dinner.recipes=[{id:'r-sg',name:'Test',category:'main',protein:'chicken',time:15,servings:4,ingredients:[{id:'chicken',qty:400}],prep:'',steps:['Nấu']}];
+ check(shopping(sg,sg.weeks['2026-11-02'],'2026-11-02','2026-11-08').find(r=>r.id==='chicken').group==='meat','default chicken group is meat');
+ sg.ingredientGroups={chicken:'dry'};
+ check(shopIngGroup(sg,'chicken')==='dry'&&shopping(sg,sg.weeks['2026-11-02'],'2026-11-02','2026-11-08').find(r=>r.id==='chicken').group==='dry','ingredientGroups moves chicken to dry on shopping list');
+ check(validImport(JSON.parse(JSON.stringify(sg))),'validImport accepts valid ingredientGroups override');
+ check(!validImport({...JSON.parse(JSON.stringify(sg)),ingredientGroups:{chicken:'mars'}}),'validImport rejects invalid ingredientGroups group');`,ctx2)}
 

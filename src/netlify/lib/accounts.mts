@@ -52,8 +52,10 @@ async function passwordMatches(password,record){const candidate=await passwordHa
 const json=(data,status=200,headers={})=>{const h=new Headers({'Cache-Control':'no-store'});for(const [name,value] of Object.entries(headers))for(const v of [].concat(value))h.append(name,v);return Response.json(data,{status,headers:h})};
 // Non-HttpOnly presence hint (no secret): lets the app shell know an account exists even if the browser cleared localStorage.
 export const ACCOUNT_HINT_COOKIE='bep-account';
-export const accountHintCookie=trust=>`${ACCOUNT_HINT_COOKIE}=1; Path=/; ${trust?'Max-Age=2592000; ':''}Secure; SameSite=Strict`;
-export const clearAccountCookies=()=>[`${ACCOUNT_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`,`${ACCOUNT_HINT_COOKIE}=; Path=/; Max-Age=0; Secure; SameSite=Strict`];
+const cookieExpiry=(days:number,now=Date.now())=>`Max-Age=${days*86400}; Expires=${new Date(now+days*86400000).toUTCString()}; `;
+export const accountHintCookie=(trust:boolean,now=Date.now())=>`${ACCOUNT_HINT_COOKIE}=1; Path=/; ${trust?cookieExpiry(30,now):''}Secure; SameSite=Lax`;
+export const accountSessionCookie=(token:string,trust:boolean,now=Date.now())=>`${ACCOUNT_COOKIE}=${token}; Path=/; ${trust?cookieExpiry(30,now):''}HttpOnly; Secure; SameSite=Lax`;
+export const clearAccountCookies=()=>[`${ACCOUNT_COOKIE}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax`,`${ACCOUNT_HINT_COOKIE}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax`];
 const fail=(message,status=400,en=undefined)=>{throw Object.assign(Error(message),{status,...(en?{en}:{})})};
 // An invite is usable for sign-up when it exists, has not expired and is either open or addressed to this username.
 async function inviteUsable(store,parsed,name,now=Date.now()){try{if(!parsed)return false;let id=parsed.familyId||(await store.get('invite-lookup/'+parsed.key,{type:'json'}))?.familyId;if(!id||!/^[a-f0-9-]{36}$/.test(id))return false;const f=await store.get('families/'+id,{type:'json'}),i=f?.invites?.[parsed.key];return!!i&&i.expires>now&&(!i.target||i.target===name)}catch{return false}}
@@ -61,7 +63,8 @@ const SUSPENDED={vi:'Gia đình đang tạm dừng (chỉ xem).',en:'This family
 const username=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(x)&&!['constructor','prototype','__proto__'].includes(x);
 const validPassword=x=>typeof x==='string'&&x.length>=8&&x.length<=128;
 async function rate(store,request,op,max,window){const ip=request.headers.get('x-nf-client-connection-ip')||'unknown',key='rate/'+hash(ip+':'+op)+':'+Math.floor(Date.now()/window);await editRecord(store,key,n=>{if((n?.count||0)>=max)fail('Thử quá nhiều lần. Vui lòng chờ rồi thử lại.',429);return{count:(n?.count||0)+1}})}
-async function startSession(store,account,trust,householdId=null){const token=randomBytes(32).toString('base64url');await store.setJSON('sessions/'+hash(token),{username:account.username,epoch:account.epoch,householdId,trusted:trust,expires:Date.now()+(trust?30*86400000:8*3600000)});return `${ACCOUNT_COOKIE}=${token}; Path=/; ${trust?'Max-Age=2592000; ':''}HttpOnly; Secure; SameSite=Strict`}
+async function startSession(store,account,trust,householdId=null,now=Date.now()){const token=randomBytes(32).toString('base64url');await store.setJSON('sessions/'+hash(token),{username:account.username,epoch:account.epoch,householdId,trusted:trust,expires:now+(trust?30*86400000:8*3600000)});return accountSessionCookie(token,trust,now)}
+export async function refreshTrustedSession(request,context,now=Date.now()){if(!context?.session?.trusted)return null;if(context.session.expires-now>=29*86400000)return null;const token=cookieToken(request);if(!token)return null;const nextExpires=now+30*86400000;let refreshed=false;try{await editRecord(context.store,context.sessionKey,s=>{if(!s||s.epoch!==context.account.epoch){refreshed=false;return undefined}refreshed=true;return{...s,expires:nextExpires}});if(!refreshed)return null;context.session.expires=nextExpires}catch{return null}return[accountSessionCookie(token,true,now),accountHintCookie(true,now)]}
 export function createAccountsHandler({getStoreFn,signupFn=()=>process.env.ALLOW_ACCOUNT_SIGNUP!=='false',mailer=createAuthMailer(),nowFn=()=>Date.now()}={}){return async(request,runtime=undefined)=>{
  // Console events run after the response when the runtime supports waitUntil; otherwise they are awaited (they never throw).
  const track=(type,data)=>{const p=recordEvent(getStoreFn,type,data);if(typeof runtime?.waitUntil==='function'){runtime.waitUntil(p);return null}return p};
@@ -69,8 +72,8 @@ export function createAccountsHandler({getStoreFn,signupFn=()=>process.env.ALLOW
  try{
  if(!['GET','HEAD'].includes(request.method)&&request.headers.get('origin')!==url.origin)return json({error:'Same-origin request required.'},403);
  if(['legacy-preview','legacy-migrate'].includes(op))return json({error:'Luồng gia đình cũ đã ngừng hoạt động.'},410);
- const context=await resolveAccount(request,getStoreFn);
- if(op==='status'&&request.method==='GET'){const policy=await signupPolicy(getStoreFn);return json({...publicContext(context),signup:signupFn()&&policy.reason!=='closed',signupMode:signupFn()?policy.reason==='invite-only'?'invite-only':policy.reason==='closed'?'closed':'open':'closed'})}
+ const context=await resolveAccount(request,getStoreFn,nowFn());
+ if(op==='status'&&request.method==='GET'){const policy=await signupPolicy(getStoreFn),cookies=await refreshTrustedSession(request,context,nowFn());return json({...publicContext(context),signup:signupFn()&&policy.reason!=='closed',signupMode:signupFn()?policy.reason==='invite-only'?'invite-only':policy.reason==='closed'?'closed':'open':'closed'},200,cookies?{'Set-Cookie':cookies}:{})}
  if(op==='logout'&&request.method==='POST'){if(context)await store.delete(context.sessionKey);return json({connected:false},200,{'Set-Cookie':clearAccountCookies()})}
  let body={};if(request.method==='POST'){const raw=await request.text();if(raw.length>20000)fail('Yêu cầu quá lớn.',413);body=JSON.parse(raw)}
  // Mail tokens are random bearer credentials. Only hashes are stored server-side.
@@ -110,7 +113,7 @@ export function createAccountsHandler({getStoreFn,signupFn=()=>process.env.ALLOW
  if(op==='register'){
  if(body.email!==undefined&&body.email!==''&&!validEmail(body.email))fail('Nhập địa chỉ email hợp lệ.');
  let policy=await signupPolicy(getStoreFn);if(!policy.allowed&&policy.reason==='invite-only'&&await inviteUsable(store,parseInviteInput(body.invite),name))policy={allowed:true,reason:'invite-only'};if(!signupFn()||policy.reason==='closed')fail('Đăng ký mới đang tắt.',403,'New sign-ups are turned off.');if(!policy.allowed)fail('Đăng ký mới cần mã mời hợp lệ từ người nhà.',403,'Sign-up needs a valid family invitation code.');if(!validPassword(body.password)||typeof body.name!=='string'||!body.name.trim()||body.name.length>80)fail('Tên hiển thị và mật khẩu từ 8–128 ký tự là bắt buộc.');
- const recoveryCode=randomBytes(24).toString('base64url');account={username:name,name:body.name.trim(),...(body.email?{email:body.email.trim().toLowerCase()}:{}),password:await passwordHash(body.password),recoveryHash:hash(recoveryCode),epoch:randomUUID(),createdAt:new Date().toISOString()};const saved=await store.setJSON('users/'+name,account,{onlyIfNew:true});if(!saved.modified)fail('Tên đăng nhập không khả dụng.',409);await track('signup',{account:name,invited:policy.reason==='invite-only'});return json({account:publicUser(account),recoveryCode},201,{'Set-Cookie':[await startSession(store,account,body.trust===true),accountHintCookie(body.trust===true)]});
+ const recoveryCode=randomBytes(24).toString('base64url');account={username:name,name:body.name.trim(),...(body.email?{email:body.email.trim().toLowerCase()}:{}),password:await passwordHash(body.password),recoveryHash:hash(recoveryCode),epoch:randomUUID(),createdAt:new Date().toISOString()};const saved=await store.setJSON('users/'+name,account,{onlyIfNew:true});if(!saved.modified)fail('Tên đăng nhập không khả dụng.',409);await track('signup',{account:name,invited:policy.reason==='invite-only'});const now=nowFn();return json({account:publicUser(account),recoveryCode},201,{'Set-Cookie':[await startSession(store,account,body.trust===true,null,now),accountHintCookie(body.trust===true,now)]});
  }
  if(op==='recover'){
  if(!validPassword(body.password)||!account||typeof body.recoveryCode!=='string'||!timingSafeEqual(Buffer.from(hash(body.recoveryCode)),Buffer.from(account.recoveryHash)))fail('Thông tin khôi phục không đúng.',401);
@@ -119,7 +122,7 @@ export function createAccountsHandler({getStoreFn,signupFn=()=>process.env.ALLOW
  // Do comparable password work for unknown users too.
  const record=account?.password||{salt:'00000000000000000000000000000000',key:'0'.repeat(128)};if(!await passwordMatches(body.password,record)||!account){await track('login_failed',{reason:'credentials'});fail('Tên đăng nhập hoặc mật khẩu không đúng.',401,'Incorrect username or password.')}
  if(isAccountDisabled(account)){await track('login_failed',{account:name,reason:'disabled'});fail('Tài khoản đang tạm khóa. Liên hệ chủ ứng dụng để được hỗ trợ.',403,'This account is temporarily locked. Contact the app owner for help.')}
- await track('login',{account:name});return json({account:publicUser(account)},200,{'Set-Cookie':[await startSession(store,account,body.trust===true),accountHintCookie(body.trust===true)]});
+ await track('login',{account:name});const now=nowFn();return json({account:publicUser(account)},200,{'Set-Cookie':[await startSession(store,account,body.trust===true,null,now),accountHintCookie(body.trust===true,now)]});
  }
  if(!context)fail('Cần đăng nhập tài khoản.',401);
  const {account}=context;
