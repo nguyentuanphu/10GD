@@ -2230,7 +2230,7 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){min-height:44px;m
 .btn-art{width:1.3em;height:1.3em;flex:none;vertical-align:-.3em;margin-right:6px}
 button:has(>.btn-art),a.btn:has(>.btn-art),.chip:has(>.btn-art),[role="tab"]:has(>.btn-art){display:inline-flex;align-items:center;justify-content:center;gap:0}
 button:has(>.btn-art:only-child) .btn-art,[role="tab"]:has(>.btn-art:only-child) .btn-art{margin-right:0}
-.icon:has(>.btn-art) .btn-art,.rc-icon .btn-art,.qty-round .btn-art,.dish-remove-btn .btn-art,.row-skip .btn-art{width:26px;height:26px;margin:0}
+.icon:has(>.btn-art) .btn-art,.rc-icon .btn-art,.qty-round .btn-art,.dish-remove-btn .btn-art,.row-skip .btn-art,.seasoning-dismiss .btn-art{width:26px;height:26px;margin:0}
 @media (prefers-reduced-motion:reduce){.btn-art *{animation:none!important}}
 /* v1.7.12 (owner, 8 Nov 2026: "nút round up và down không đồng đều"): the amount and its two round buttons always sit the same
    way on every row and every screen size: the amount, and under it the two round buttons sharing its width. The drawing already

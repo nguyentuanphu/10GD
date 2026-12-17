@@ -162,7 +162,7 @@ const GA='family-ing-ga-trong',EMOJI=/\p{Extended_Pictographic}/u;
    await page.locator('#modal-root [data-action="submit-form"][data-id="extra-form"]').click();await page.waitForTimeout(150);
    assert.equal(await E(`currentWeek().extras.some(e=>e.name==='gia vị bún bò Cholimex'&&e.qty==='1 hũ'&&extraAisle(e)==='dry')`),true,`${label}: #46 exact extra name saved in 1 hũ & resolves to dry aisle`);
    assert.equal(await E(`currentWeek().extras.some(e=>e.name==='Gia vị bún riêu')`),false,`${label}: #46 stale prefix match not saved`);
-   for(const [sample,want] of [['Gia vị bún bò Cholimex','dry'],['Hạt nêm gà','dry'],['Mắm tôm','dry'],['Mì tôm','dry']])assert.equal(await E(`guessExtraAisle(${JSON.stringify(sample)}).key`),want,`${label}: #52 ${sample} → ${want}`);
+   for(const [sample,want] of [['Gia vị bún bò Cholimex','dry'],['Hạt nêm gà','dry'],['Mắm tôm','dry'],['Mì tôm','dry'],['Bơ mặn','dry'],['Trái bơ','veg']])assert.equal(await E(`guessExtraAisle(${JSON.stringify(sample)}).key`),want,`${label}: #52/M1 ${sample} → ${want}`);
    // #45: adding a recipe ingredient in “hũ” with Cộng vào đi chợ ticked puts “1 hũ” on the shopping list
    await E('familyRecipeEditor()');await page.waitForSelector('#family-recipe-form .rc-ing-row');
    await page.locator('#family-recipe-form input[name="name"]').fill('Bún bò Cholimex QA');
@@ -187,6 +187,7 @@ const GA='family-ing-ga-trong',EMOJI=/\p{Extended_Pictographic}/u;
    await detBtn.click();await page.waitForSelector('#ing-aisle-select');
    await page.locator('#ing-aisle-select').selectOption('other');await page.waitForTimeout(100);await E('closeModal()');await page.waitForTimeout(100);
    assert.equal(await E(`shopIngGroup(state,${JSON.stringify(jarShop.id)})`),'other',`${label}: #52 ingredient aisle saved`);
+   assert.equal(await E(`guessExtraAisle('Gia vị bún bò Cholimex',${JSON.stringify(jarShop.id)}).key`),'other',`${label}: M2 guessExtraAisle respects ingredientGroups override`);
    assert.equal(await page.locator(`#main .shopping-group[data-group="other"] [data-action="ingredient-detail"][data-id="${jarShop.id}"]`).count(),1,`${label}: #52 ingredient rendered in chosen aisle`);
    await wordsOnly('#main .extra-edit-name','extra name');
    assert.equal(await E('validImport(JSON.parse(JSON.stringify(state)))'),true,'state stays valid');
