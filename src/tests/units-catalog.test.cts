@@ -27,6 +27,7 @@ setBuyingUnits(w,start,end,'spinach',{unit:'bó',amount:2,basePerUnit:250,priceP
 {const g=n=>(guessFood(n)||{}).place;check(g('Sườn bò')==='fridge'&&g('Thịt bò gravy')==='fridge'&&g('Bò viên')==='fridge'&&g('Trứng gà')==='fridge'&&g('Đậu hũ')==='fridge','meat, eggs and tofu → fridge');
  check(g('Tôm đông lạnh')==='freezer'&&g('Sunny frozen prawn cutlet')==='freezer','frozen → freezer');check(g('Mỳ trứng')==='dry'&&g('Xốt bò kho')==='dry'&&g('Nước mắm')==='dry'&&g('Gạo nếp')==='dry','noodles, sauces, rice → shelf');
  check(g('Bún tươi')==='fridge'&&g('Rau muống')==='fridge','fresh noodles and greens → fridge');check(guessFood('Giấy bạc')===null,'no guess when the name says nothing');
+ check(g('Bơ lạt')==='fridge'&&guessFood('Bơ lạt').group==='dry'&&g('Bơ đậu phộng')==='dry'&&unitKindFor('butter')==='dairy'&&suggestedBuyingUnits(s,'butter').find(x=>!['g','kg','l','ml'].includes(x))==='hộp','butter is dairy/fridge (hộp, not meat/con)');
  const id='family-ing-qa-ribs';INGREDIENTS[id]=['Sườn bò','g','dry',0,'',null];check(suggestStorePlace(s,id)==='fridge','a family-added item called “Sườn bò” is suggested for the fridge, not the shelf');delete INGREDIENTS[id]}
 // v1.7.10 (owner, 7 Nov 2026): each bought item has its own place (fridge / freezer / shelf); the family's last choice is remembered
 {check(suggestStorePlace(s,'pork')==='fridge'&&suggestStorePlace(s,'fishSauce')==='dry'&&suggestStorePlace(s,'egg')==='fridge','suggested places: fresh → fridge, dry goods → shelf, eggs stay cold');
