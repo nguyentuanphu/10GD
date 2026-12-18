@@ -232,7 +232,8 @@ function guessFood(name){const raw=' '+String(name||'').normalize('NFC').toLower
  if(/ (bơ đậu phộng|bơ mè) /.test(raw)||has(/ (nuoc mam|nuoc tuong|xi dau|dau an|dau hao|hat nem|gia vi|xot|sot|sauce|bot|flour|gao|nep|rice|mi|my|mien|bun kho|noodles?|pasta|duong|sugar|muoi|salt|tieu|pepper|hop|can|canned|oil|spice|tra|coffee|ca phe|peanut butter) /))return{group:'dry',place:'dry'};
  if(/ (bơ lạt|bơ nhạt|bơ mặn|bơ thực vật|bơ động vật) /.test(raw)||has(/ (trung|sua|dau hu|dau phu|tofu|yogurt|yoghurt|pho mai|cheese|milk|eggs?|cream|butter|margarine) /))return{group:'dry',place:'fridge'};
  if(/ (trái bơ|quả bơ|bơ trái) /.test(raw))return{group:'veg',place:'fridge'};
- if(has(/ (thit|suon|bo|heo|lon|ga|vit|ca|tom|muc|cua|ngheu|so|hau|oc|cha|gio|xuc xich|lap xuong|bacon|ham|beef|pork|chicken|duck|lamb|fish|prawns?|shrimp|squid|salmon|mince|steak|ribs?|sausages?|seafood|meat|drum|drumsticks?|wings?|belly|asado|gravy) /))return{group:'meat',place:'fridge'};
+ /* bare “bơ” (butter or avocado) is never beef: the meat words are read without it */const tm=' '+raw.replace(/ bơ(?= )/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').replace(/[^a-z0-9]+/g,' ').trim()+' ';
+ if(/ (thit|suon|bo|heo|lon|ga|vit|ca|tom|muc|cua|ngheu|so|hau|oc|cha|gio|xuc xich|lap xuong|bacon|ham|beef|pork|chicken|duck|lamb|fish|prawns?|shrimp|squid|salmon|mince|steak|ribs?|sausages?|seafood|meat|drum|drumsticks?|wings?|belly|asado|gravy) /.test(tm))return{group:'meat',place:'fridge'};
  if(has(/ (rau|cai|hanh la|ngo|rau thom|xa lach|ca chua|dua leo|dua chuot|bi|nam|gia|bap cai|ca rot|lettuce|spinach|tomato(es)?|cucumbers?|mushrooms?|herbs?|coriander|choy|bok|melon|carrots?|broccoli|beans?|fruit|cam|tao|chuoi|orange|apple|banana) /))return{group:'veg',place:'fridge'};
  return null}
 function registerFutureIngredients(s){const ids=futureIngredientIds(s).slice(0,300);for(const id of ids)INGREDIENTS[id]=[id,'g','other',0,'🌿',null];return ids}

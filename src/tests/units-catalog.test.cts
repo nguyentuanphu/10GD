@@ -30,6 +30,12 @@ setBuyingUnits(w,start,end,'spinach',{unit:'bó',amount:2,basePerUnit:250,priceP
  check(g('Bơ lạt')==='fridge'&&guessFood('Bơ lạt').group==='dry'&&guessFood('Bơ mặn').group==='dry'&&guessFood('Bơ thực vật').group==='dry'&&g('Bơ đậu phộng')==='dry'&&guessFood('Trái bơ').group==='veg'&&unitKindFor('butter')==='dairy'&&suggestedBuyingUnits(s,'butter').find(x=>!['g','kg','l','ml'].includes(x))==='hộp','butter is dairy/fridge (hộp, not meat/con)');
  check(guessFood('Thịt bò lát mỏng').group==='meat'&&guessFood('Bò lát').group==='meat'&&guessFood('bò mặn').group==='meat','H1: sliced beef stays meat');
  {const bid='family-ing-qa-bolat';INGREDIENTS[bid]=['Bò lát','g','meat',0,'',null];check(unitKindFor(bid)==='meat','H1: family Bò lát ingredient keeps meat unit kind');delete INGREDIENTS[bid]}
+ // PR #54 follow-up: peanut butter is dry (not dairy), “pho mai” typed without accents is still dairy, bare “Bơ” is never beef
+ {const k=(id,name)=>{INGREDIENTS[id]=[name,'g','other',0,'',null];const v=unitKindFor(id);delete INGREDIENTS[id];return v};
+  check(k('family-ing-qa-pb','Peanut butter')==='dry'&&k('family-ing-qa-bdp','Bơ đậu phộng')==='dry','peanut butter is dry, not dairy');
+  check(k('family-ing-qa-pm','Pho mai')==='dairy'&&k('family-ing-qa-pm2','Phô mai')==='dairy','pho mai with or without accents is dairy');
+  check(guessFood('Bơ')===null&&k('family-ing-qa-bo','Bơ')!=='meat','bare Bơ is unknown, never meat');
+  check(guessFood('Bò')?.group==='meat'&&guessFood('Bơ và thịt bò')?.group==='meat'&&guessFood('Bơ lạt')?.group==='dry','beef stays meat beside the bare Bơ rule')}
  const id='family-ing-qa-ribs';INGREDIENTS[id]=['Sườn bò','g','dry',0,'',null];check(suggestStorePlace(s,id)==='fridge','a family-added item called “Sườn bò” is suggested for the fridge, not the shelf');delete INGREDIENTS[id]}
 // v1.7.10 (owner, 7 Nov 2026): each bought item has its own place (fridge / freezer / shelf); the family's last choice is remembered
 {check(suggestStorePlace(s,'pork')==='fridge'&&suggestStorePlace(s,'fishSauce')==='dry'&&suggestStorePlace(s,'egg')==='fridge','suggested places: fresh → fridge, dry goods → shelf, eggs stay cold');
