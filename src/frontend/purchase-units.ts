@@ -98,8 +98,8 @@ const UNIT_SOLD_BY_WEIGHT=new Set(['meat','veg','fruit','dry','other']),UNIT_SOL
 function unitKindFor(id:string){const i=INGREDIENTS[id];if(!i)return 'other';const raw=' '+String(i[0]||'').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ')+' ',t=' '+String(i[0]||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]+/g,' ')+' ',has=(re:RegExp)=>re.test(t),base=i[1],g=i[2];
  if(id==='egg'||has(/ (trung|eggs?) /))return 'egg';
  if(has(/ (nuoc ngot|nuoc suoi|nuoc ep|nuoc tang luc|bia|beer|soda|coca|pepsi|sprite|fanta|juice|soft drinks?) /))return 'drink';
- if(/ (bơ lạt|bơ nhạt|bơ mặn|bơ thực vật|bơ động vật|phô mai) /.test(raw)||has(/ (sua|milk|yogurt|yoghurt|cream|butter|margarine|cheese|parmesan|mozzarella|feta) /))return 'dairy';
- if(/ (bơ đậu phộng|bơ mè) /.test(raw)||has(/ (peanut butter) /))return 'dry';
+ /* peanut and sesame butter before dairy: “peanut butter” also holds the word “butter” */if(/ (bơ đậu phộng|bơ mè) /.test(raw)||has(/ (peanut butter) /))return 'dry';
+ if(/ (bơ lạt|bơ nhạt|bơ mặn|bơ thực vật|bơ động vật|phô mai) /.test(raw)||has(/ (sua|milk|yogurt|yoghurt|cream|butter|margarine|pho mai|cheese|parmesan|mozzarella|feta) /))return 'dairy';
  if(/ (trái bơ|quả bơ|bơ trái) /.test(raw))return 'fruit';
  if(has(/ (nuoc mam|nuoc tuong|xi dau|dau an|dau hao|dau me|tuong ot|tuong|sot|xot|sauce|oil|giam|vinegar|mat ong|honey) /)||base==='ml'&&g==='dry')return 'sauce';
  if(base==='quả'&&g==='veg'||['apple','orange','avocado','lime','lemon','pineapple'].includes(id)||has(/ (tao|cam|chuoi|xoai|dua hau|nho|buoi|apple|orange|banana|lemon|lime|mango|grapes?|pears?) /))return 'fruit';
